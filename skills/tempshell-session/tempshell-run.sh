@@ -59,24 +59,24 @@ esac
 
 SLUG="${1:?usage: tempshell-run.sh <slug> [command] [options]   (see --help)}"
 shift
-# Which tempshell instance, and which token. Both are overridable so this works
-# against any self-hosted instance, not only the author's:
-#   TEMPSHELL_BASE (or CLIP_BASE), else ~/.claude/tempshell-base or clip-base, else https://c.313b.be
-#   TEMPSHELL_TOKEN (or CLIP_TOKEN), else ~/.claude/tempshell-token, clip-token, or 313b-token
-BASE="${TEMPSHELL_BASE:-${CLIP_BASE:-}}"
-[ -z "$BASE" ] && for bf in "$HOME/.claude/tempshell-base" "$HOME/.claude/clip-base"; do [ -f "$bf" ] && { BASE="$(tr -d "[:space:]" < "$bf")"; break; }; done
-[ -z "$BASE" ] && BASE="https://c.313b.be"
-
-TOKEN="${TEMPSHELL_TOKEN:-${CLIP_TOKEN:-}}"
-if [ -z "$TOKEN" ]; then
-  for f in "$HOME/.claude/tempshell-token" "$HOME/.claude/clip-token" "$HOME/.claude/313b-token"; do
-    [ -f "$f" ] && { TOKEN="$(tr -d "[:space:]" < "$f")"; break; }
-  done
+# Which TempShell instance, and which token. TempShell is self-hosted, so there
+# is no default: point these at your own instance.
+#   TEMPSHELL_BASE, else ~/.claude/tempshell-base
+#   TEMPSHELL_TOKEN, else ~/.claude/tempshell-token
+BASE="${TEMPSHELL_BASE:-}"
+[ -z "$BASE" ] && [ -f "$HOME/.claude/tempshell-base" ] && BASE="$(tr -d "[:space:]" < "$HOME/.claude/tempshell-base")"
+if [ -z "$BASE" ]; then
+  echo "no TempShell instance configured." >&2
+  echo "  put its address (e.g. https://tempshell.example.com) in ~/.claude/tempshell-base, or set TEMPSHELL_BASE." >&2
+  exit 1
 fi
+
+TOKEN="${TEMPSHELL_TOKEN:-}"
+[ -z "$TOKEN" ] && [ -f "$HOME/.claude/tempshell-token" ] && TOKEN="$(tr -d "[:space:]" < "$HOME/.claude/tempshell-token")"
 if [ -z "$TOKEN" ]; then
   echo "no tempshell API token found." >&2
   echo "  put one in ~/.claude/tempshell-token, or set TEMPSHELL_TOKEN." >&2
-  echo "  point at your own instance with ~/.claude/tempshell-base or TEMPSHELL_BASE (now: $BASE)." >&2
+  echo "  point at your own instance with ~/.claude/tempshell-base or TEMPSHELL_BASE." >&2
   exit 1
 fi
 

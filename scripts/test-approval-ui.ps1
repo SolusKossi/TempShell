@@ -22,8 +22,8 @@ function Capture-Frame {
 }
 $fancy = $true
 $global:inAlt = $true
-$hostName = 'TEST-PC'; $userName = 'Martin'; $title = 'Investigate time sync'
-$instance = 'c.313b.be'; $state = 'waiting'
+$hostName = 'TEST-PC'; $userName = 'Alex'; $title = 'Investigate time sync'
+$instance = 'tempshell.example.com'; $state = 'waiting'
 $body = @('Get-Service -Name w32time', 'Restart-Service -Name w32time') + @(1..24 | ForEach-Object { 'Write-Output "Diagnostic line ' + $_ + '"' }) + 'Write-Output "END_OF_COMMAND"'
 $held = [pscustomobject]@{ seq = 42; intent = 'Restart Windows Time'; why = 'The service is stopped; restore clock synchronization.'; body = ($body -join [char]10) }
 Show-Approval $held

@@ -50,17 +50,16 @@ box, and an API token only works on the instance it came from.** Read both from
 config rather than assuming, and use them in every example below:
 
 ```bash
-BASE=$(cat "$HOME/.claude/clip-base" 2>/dev/null || echo "https://c.313b.be")
-TOKEN=$(cat "$HOME/.claude/clip-token" 2>/dev/null || cat "$HOME/.claude/313b-token")
+BASE=$(cat "$HOME/.claude/tempshell-base")
+TOKEN=$(cat "$HOME/.claude/tempshell-token")
 ```
 
 The helper scripts resolve the same way on their own (`TEMPSHELL_BASE` / `TEMPSHELL_TOKEN`
 first, then those files), so you never pass a URL to them.
 
-If no token file exists, there is no instance to talk to yet. Say so rather than
+If either file is missing, there is no instance to talk to yet. Say so rather than
 guessing: the user either self-hosts one (the project README covers deploying it)
-or has a token for someone else's. `c.313b.be` is the author's private box and will
-reject an unknown token, so it is a default, not a service to sign up for.
+or has an address and token for someone else's. There is no public instance.
 
 ### 1. Create a session, titled after the actual problem
 

@@ -8,9 +8,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 function Read-FirstConfig([string[]]$paths) { foreach($p in $paths) { if(Test-Path -LiteralPath $p) { return (Get-Content -LiteralPath $p -Raw).Trim() } } }
-$Base=if($env:TEMPSHELL_BASE){$env:TEMPSHELL_BASE}elseif($env:CLIP_BASE){$env:CLIP_BASE}else{Read-FirstConfig @((Join-Path $HOME '.claude\tempshell-base'),(Join-Path $HOME '.claude\clip-base'))}
-if(-not $Base){$Base='https://c.313b.be'}
-$Token=if($env:TEMPSHELL_TOKEN){$env:TEMPSHELL_TOKEN}elseif($env:CLIP_TOKEN){$env:CLIP_TOKEN}else{Read-FirstConfig @((Join-Path $HOME '.claude\tempshell-token'),(Join-Path $HOME '.claude\clip-token'),(Join-Path $HOME '.claude\313b-token'))}
+$Base=if($env:TEMPSHELL_BASE){$env:TEMPSHELL_BASE}else{Read-FirstConfig @((Join-Path $HOME '.claude\tempshell-base'))}
+if(-not $Base){throw 'No TempShell instance configured. Put its address (e.g. https://tempshell.example.com) in ~/.claude/tempshell-base, or set TEMPSHELL_BASE.'}
+$Token=if($env:TEMPSHELL_TOKEN){$env:TEMPSHELL_TOKEN}else{Read-FirstConfig @((Join-Path $HOME '.claude\tempshell-token'))}
 if(-not $Token){throw 'No TempShell API token found. Set TEMPSHELL_TOKEN or add ~/.claude/tempshell-token.'}
 if($File){if(-not(Test-Path -LiteralPath $File -PathType Leaf)){throw "No such command file: $File"};$Command=Get-Content -LiteralPath $File -Raw}elseif(-not $Command){$Command=[Console]::In.ReadToEnd()}
 if([string]::IsNullOrWhiteSpace($Command)){throw 'Empty command.'}
