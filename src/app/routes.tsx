@@ -935,9 +935,10 @@ app.get('/x/:slug/rearm-agent', (c) => {
 
 // The logon entry's first stage. It runs in a hidden Windows PowerShell, so it
 // only starts the agent again in the same kind of window it had before the
-// reboot: Windows Terminal or a console, pwsh or Windows PowerShell, elevated
-// or not (one UAC prompt, falling back to unelevated if declined). Without this
-// a rebooted agent came back in a bare 5.1 console in plain-text mode. It does
+// reboot: Windows Terminal or a console, pwsh or Windows PowerShell. Never
+// elevated: users are not admins, and the comeback must need no clicks, so no
+// UAC prompt (an old a=1 in the query is ignored). Without this a rebooted
+// agent came back in a bare 5.1 console in plain-text mode. It does
 // not redeem the token: the window it starts fetches /rearm-agent, which does.
 app.get('/x/:slug/relaunch', (c) => {
   const session = store.getSession(c.req.param('slug'));
@@ -950,7 +951,6 @@ app.get('/x/:slug/relaunch', (c) => {
   }
   const pwsh = c.req.query('h') === 'pwsh';
   const wt = c.req.query('wt') === '1';
-  const admin = c.req.query('a') === '1';
   const url = `${config.publicUrl}/x/${session.slug}/rearm-agent?t=${token}`;
   // -NoExit: the window stays a shell once the agent ends, as the pasted one did.
   const psArgs = `-NoProfile -NoExit -Command "irm '${url}' | iex"`;
@@ -960,9 +960,7 @@ app.get('/x/:slug/relaunch', (c) => {
     `$al = '${psArgs.replace(/'/g, "''")}'`,
     `$file = $exe`,
     wt ? `if (Get-Command wt.exe -ErrorAction SilentlyContinue) { $file = 'wt.exe'; $al = '"' + $exe + '" ' + $al }` : '',
-    admin
-      ? `try { Start-Process -FilePath $file -ArgumentList $al -Verb RunAs -ErrorAction Stop } catch { Start-Process -FilePath $file -ArgumentList $al }`
-      : `Start-Process -FilePath $file -ArgumentList $al`,
+    `Start-Process -FilePath $file -ArgumentList $al`,
   ];
   return c.text(lines.filter(Boolean).join('\n') + '\n', 200, { 'content-type': 'text/plain; charset=utf-8' });
 });
@@ -1789,11 +1787,10 @@ try {
         $rk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
         if (-not (Test-Path $rk)) { New-Item -Path $rk -Force | Out-Null }
         # Remember the window this agent runs in (Terminal or console, pwsh or
-        # 5.1, elevated or not) so /relaunch brings it back the same way.
+        # 5.1) so /relaunch brings it back the same way, with no prompt.
         $hk = 'powershell'; if ($PSVersionTable.PSEdition -eq 'Core') { $hk = 'pwsh' }
         $q = '&h=' + $hk
         if ($env:WT_SESSION) { $q += '&wt=1' }
-        if ($elevated) { $q += '&a=1' }
         $rc = 'powershell -NoProfile -WindowStyle Hidden -Command "irm ''' + $base + '/x/' + $slug + '/relaunch?t=' + $c.rearm_token + $q + ''' | iex"'
         New-ItemProperty -Path $rk -Name 'TempShellRearm' -Value $rc -PropertyType String -Force | Out-Null
       } catch {}
