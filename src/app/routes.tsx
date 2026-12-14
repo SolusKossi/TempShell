@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -932,6 +933,40 @@ app.get('/x/:slug/rearm-agent', (c) => {
   });
 });
 
+// The logon entry's first stage. It runs in a hidden Windows PowerShell, so it
+// only starts the agent again in the same kind of window it had before the
+// reboot: Windows Terminal or a console, pwsh or Windows PowerShell, elevated
+// or not (one UAC prompt, falling back to unelevated if declined). Without this
+// a rebooted agent came back in a bare 5.1 console in plain-text mode. It does
+// not redeem the token: the window it starts fetches /rearm-agent, which does.
+app.get('/x/:slug/relaunch', (c) => {
+  const session = store.getSession(c.req.param('slug'));
+  if (!session || !session.auto_enabled) return c.text('# auto-run is not enabled', 404);
+  const token = String(c.req.query('t') ?? '');
+  const pending = store.pendingRearm(session.id);
+  if (!pending || !/^[A-Za-z0-9_-]+$/.test(token) || pending.length !== token.length
+    || !timingSafeEqual(Buffer.from(pending), Buffer.from(token))) {
+    return c.text('# re-arm token invalid or expired', 401);
+  }
+  const pwsh = c.req.query('h') === 'pwsh';
+  const wt = c.req.query('wt') === '1';
+  const admin = c.req.query('a') === '1';
+  const url = `${config.publicUrl}/x/${session.slug}/rearm-agent?t=${token}`;
+  // -NoExit: the window stays a shell once the agent ends, as the pasted one did.
+  const psArgs = `-NoProfile -NoExit -Command "irm '${url}' | iex"`;
+  const lines = [
+    `$exe = 'powershell.exe'`,
+    pwsh ? `$p = Get-Command pwsh.exe -ErrorAction SilentlyContinue; if ($p) { $exe = $p.Source }` : '',
+    `$al = '${psArgs.replace(/'/g, "''")}'`,
+    `$file = $exe`,
+    wt ? `if (Get-Command wt.exe -ErrorAction SilentlyContinue) { $file = 'wt.exe'; $al = '"' + $exe + '" ' + $al }` : '',
+    admin
+      ? `try { Start-Process -FilePath $file -ArgumentList $al -Verb RunAs -ErrorAction Stop } catch { Start-Process -FilePath $file -ArgumentList $al }`
+      : `Start-Process -FilePath $file -ArgumentList $al`,
+  ];
+  return c.text(lines.filter(Boolean).join('\n') + '\n', 200, { 'content-type': 'text/plain; charset=utf-8' });
+});
+
 // Post a command's result back; mark that command done so it is never re-served.
 // Accepts the structured shape from the agent, and the old {output} for safety.
 app.post('/x/:slug/result', async (c) => {
@@ -1753,7 +1788,13 @@ try {
       try {
         $rk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
         if (-not (Test-Path $rk)) { New-Item -Path $rk -Force | Out-Null }
-        $rc = 'powershell -NoProfile -WindowStyle Normal -Command "irm ''' + $base + '/x/' + $slug + '/rearm-agent?t=' + $c.rearm_token + ''' | iex"'
+        # Remember the window this agent runs in (Terminal or console, pwsh or
+        # 5.1, elevated or not) so /relaunch brings it back the same way.
+        $hk = 'powershell'; if ($PSVersionTable.PSEdition -eq 'Core') { $hk = 'pwsh' }
+        $q = '&h=' + $hk
+        if ($env:WT_SESSION) { $q += '&wt=1' }
+        if ($elevated) { $q += '&a=1' }
+        $rc = 'powershell -NoProfile -WindowStyle Hidden -Command "irm ''' + $base + '/x/' + $slug + '/relaunch?t=' + $c.rearm_token + $q + ''' | iex"'
         New-ItemProperty -Path $rk -Name 'TempShellRearm' -Value $rc -PropertyType String -Force | Out-Null
       } catch {}
     }
