@@ -18,7 +18,7 @@ if($DryRun){Write-Output "DRY RUN, nothing was posted.`n  intent : $Intent`n  wh
 $pairs=@('lang=powershell');foreach($v in @(@('kind',$Kind),@('format',$Format),@('intent',$Intent),@('why',$Why),@('risk',$Risk),@('timeout_seconds',$Timeout))){if($v[1]){$pairs+=[uri]::EscapeDataString($v[0])+'='+[uri]::EscapeDataString([string]$v[1])}}
 $headers=@{Authorization="Bearer $Token"};$postUrl=('{0}/api/sessions/{1}/command?{2}' -f $Base,$Slug,($pairs -join '&'))
 try{$post=Invoke-RestMethod -Uri $postUrl -Method Post -Headers $headers -ContentType 'text/plain; charset=utf-8' -Body $Command -TimeoutSec 25}catch{throw "TempShell did not accept the command: $($_.Exception.Message)"}
-$seq=[int]$post.seq;if($post.approval -eq 'pending'){Write-Error "tempshell: seq $seq is HELD FOR APPROVAL - $($post.risk_reason)"}else{Write-Error "tempshell: posted seq $seq, waiting for the result..."}
+$seq=[int]$post.seq;if($post.approval -eq 'pending'){[Console]::Error.WriteLine("tempshell: seq $seq is HELD FOR APPROVAL - $($post.risk_reason)")}else{[Console]::Error.WriteLine("tempshell: posted seq $seq, waiting for the result...")}
 $since = $seq
 $end = (Get-Date).AddMinutes(30)
 while ((Get-Date) -lt $end) {
